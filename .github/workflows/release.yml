@@ -57,34 +57,42 @@ jobs:
         run: dart .vscode/build_env.dart "${{ env.tag }}"
         shell: bash
 
+      - name: Rename package
+        run: |
+          sed -i "s/name: PiliPlus/name: piliplus/g" pubspec.yaml
+          find lib -type f -name "*.dart" -exec sed -i "s/package:PiliPlus\//package:piliplus\//g" {} \;
+        shell: bash
+
       - name: Get Flutter dependencies
         run: flutter pub get
         shell: bash
         env:
           GIT_LFS_SKIP_SMUDGE: 1
 
-      - name: Rename package
-        run: |
-          sed -i "s/name: PiliPlus/name: piliplus/g" pubspec.yaml
-          find lib -type f -name "*.dart" -exec sed -i "s/import 'package:PiliPlus/import 'package:piliplus/g" {} \;
-        shell: bash
-
       - name: Add ohos platform
-        run: flutter create --platforms ohos .
+        run: |
+          flutter create --platforms ohos .
+          cp ohos/关于build-profile.json5 ohos/build-profile.json5
         shell: bash
 
       - name: Build Flutter for ohos
         run: flutter build hap --release --dart-define-from-file=.vscode/env.json
         shell: bash
-        continue-on-error: true
 
       - name: Package ohos build output
         run: cp ./ohos/entry/build/default/outputs/default/entry-default-unsigned.hap PiliPlus_ohos_${{ env.tag }}_unsigned.hap
         shell: bash
 
+      - name: Upload HAP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PiliPlus_ohos_${{ env.tag }}_unsigned
+          path: PiliPlus_ohos_*.hap
+
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.tag }}
           name: ${{ env.tag }}
           draft: true
           files: PiliPlus_ohos_*.hap
