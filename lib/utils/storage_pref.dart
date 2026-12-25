@@ -298,6 +298,9 @@ abstract final class Pref {
   static String get banWordForRecommend =>
       _setting.get(SettingBoxKey.banWordForRecommend, defaultValue: '');
 
+  static String get banWordForUp =>
+      _setting.get(SettingBoxKey.banWordForUp, defaultValue: '');
+
   static String get banWordForReply =>
       _setting.get(SettingBoxKey.banWordForReply, defaultValue: '');
 
@@ -644,11 +647,35 @@ abstract final class Pref {
   static int get minDurationForRcmd =>
       _setting.get(SettingBoxKey.minDurationForRcmd, defaultValue: 0);
 
+  static int get maxDurationForRcmd =>
+      _setting.get(SettingBoxKey.maxDurationForRcmd, defaultValue: 0);
+
   static int get minPlayForRcmd =>
       _setting.get(SettingBoxKey.minPlayForRcmd, defaultValue: 0);
 
   static int get minLikeRatioForRecommend =>
       _setting.get(SettingBoxKey.minLikeRatioForRecommend, defaultValue: 0);
+
+  static int get maxPubDateDaysForRcmd =>
+      _setting.get(SettingBoxKey.maxPubDateDaysForRcmd, defaultValue: 0);
+
+  static bool get blockPromotedVideo =>
+      _setting.get(SettingBoxKey.blockPromotedVideo, defaultValue: true);
+
+  static bool get blockVerticalVideo =>
+      _setting.get(SettingBoxKey.blockVerticalVideo, defaultValue: true);
+
+  static bool get blockNonAvInRcmd =>
+      _setting.get(SettingBoxKey.blockNonAvInRcmd, defaultValue: false);
+
+  static bool get blockChargingVideo =>
+      _setting.get(SettingBoxKey.blockChargingVideo, defaultValue: false);
+
+  static bool get dedupRcmd =>
+      _setting.get(SettingBoxKey.dedupRcmd, defaultValue: true);
+
+  static bool get showRcmdQuickBar =>
+      _setting.get(SettingBoxKey.showRcmdQuickBar, defaultValue: true);
 
   static bool get exemptFilterForFollowed =>
       _setting.get(SettingBoxKey.exemptFilterForFollowed, defaultValue: true);

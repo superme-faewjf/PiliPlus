@@ -4,6 +4,7 @@ import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
+import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/material.dart' hide PopupMenuItemSelected;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
@@ -252,7 +253,7 @@ SettingsModel getBanWordModel({
                 Get.back();
                 banWord = editValue;
                 setState();
-                onChanged(RegExp(banWord, caseSensitive: false));
+                onChanged(RecommendFilter.compileRegExp(banWord));
                 SmartDialog.showToast('已保存');
                 GStorage.setting.put(key, banWord);
               },
@@ -268,6 +269,7 @@ SettingsModel getVideoFilterSelectModel({
   required String title,
   String? subtitle,
   String? suffix,
+  String? filterComparison,
   required String key,
   required List<int> values,
   int defaultValue = 0,
@@ -276,13 +278,16 @@ SettingsModel getVideoFilterSelectModel({
 }) {
   assert(!isFilter || onChanged != null);
   int value = GStorage.setting.get(key, defaultValue: defaultValue);
+  final cmp = filterComparison ?? '小于';
   return NormalModel(
     title: '$title${isFilter ? '过滤' : ''}',
     leading: const Icon(Icons.timelapse_outlined),
     subtitle: subtitle,
     getSubtitle: subtitle == null
         ? () => isFilter
-              ? '过滤掉$title小于「$value${suffix ?? ""}」的视频'
+              ? (value == 0
+                    ? '当前不过滤（点击设置）'
+                    : '过滤掉$title$cmp「$value${suffix ?? ""}」的视频')
               : '当前$title:「$value${suffix ?? ""}」'
         : null,
     onTap: (context, setState) async {

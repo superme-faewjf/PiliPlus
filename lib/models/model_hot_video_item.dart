@@ -3,12 +3,12 @@ import 'package:PiliPlus/models/model_owner.dart';
 import 'package:PiliPlus/models/model_video.dart';
 import 'package:PiliPlus/models_new/video/video_detail/dimension.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
+import 'package:PiliPlus/utils/recommend_filter.dart';
 
 // 稍后再看, 排行榜等网页返回也使用该类
 class HotVideoItemModel extends HorizontalVideoModel with MultiSelectData {
   int? videos;
   int? tid;
-  String? tname;
   int? copyright;
   int? ctime;
   int? state;
@@ -35,6 +35,12 @@ class HotVideoItemModel extends HorizontalVideoModel with MultiSelectData {
     dimension = json['dimension'] == null
         ? null
         : Dimension.fromJson(json['dimension']);
+    isPromoted = RecommendFilter.isPromotedRaw(json);
+    isVertical =
+        (dimension?.isVertical ?? false) || RecommendFilter.isVerticalRaw(json);
+    isCharging =
+        json['charging_pay']?['level'] != null ||
+        RecommendFilter.isChargingRaw(json);
     firstFrame = json["first_frame"];
     pubLocation = json["pub_location"];
     redirectUrl = json['redirect_url'];

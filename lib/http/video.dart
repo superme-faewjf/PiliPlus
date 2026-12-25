@@ -36,6 +36,7 @@ import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/subtitle_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -46,13 +47,38 @@ import 'package:protobuf/protobuf.dart';
 
 /// view层根据 status 判断渲染逻辑
 abstract final class VideoHttp {
-  static RegExp zoneRegExp = RegExp(Pref.banWordForZone, caseSensitive: false);
+  static RegExp zoneRegExp = RecommendFilter.compileRegExp(Pref.banWordForZone);
   static bool enableFilter = zoneRegExp.pattern.isNotEmpty;
+
+  /// 一键将指定分区名称加入分区过滤词
+  static Future<bool> addBanZone(String zone) async {
+    final trimmed = zone.trim();
+    if (trimmed.isEmpty) return false;
+    final token = RegExp.escape(trimmed);
+    final current = Pref.banWordForZone.trim();
+    final parts = current.isEmpty
+        ? <String>[]
+        : current
+              .split('|')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty)
+              .toList();
+    if (parts.contains(token) || parts.contains(trimmed)) {
+      return false;
+    }
+    parts.add(token);
+    final next = parts.join('|');
+    await GStorage.setting.put(SettingBoxKey.banWordForZone, next);
+    zoneRegExp = RecommendFilter.compileRegExp(next);
+    enableFilter = zoneRegExp.pattern.isNotEmpty;
+    return true;
+  }
 
   // 首页推荐视频
   static Future<LoadingState<List<RcmdVideoItemModel>>> rcmdVideoList({
     required int ps,
     required int freshIdx,
+    void Function(int filteredCount)? onFiltered,
   }) async {
     final res = await Request().get(
       Api.recommendListWeb,
@@ -68,17 +94,37 @@ abstract final class VideoHttp {
     );
     if (res.data['code'] == 0) {
       List<RcmdVideoItemModel> list = <RcmdVideoItemModel>[];
-      for (final i in res.data['data']['item']) {
-        //过滤掉live与ad，以及拉黑用户
-        if (i['goto'] == 'av' &&
-            (i['owner'] != null &&
-                !GlobalData().blackMids.contains(i['owner']['mid']))) {
-          RcmdVideoItemModel videoItem = RcmdVideoItemModel.fromJson(i);
-          if (!RecommendFilter.filter(videoItem)) {
-            list.add(videoItem);
+      int filtered = 0;
+      final items = res.data['data']?['item'] as List? ?? const [];
+      for (final i in items) {
+        if (i is! Map<String, dynamic>) continue;
+        // 屏蔽投流/商业推广视频
+        if (RecommendFilter.blockPromotedVideo &&
+            RecommendFilter.isPromotedRaw(i)) {
+          filtered++;
+          continue;
+        }
+        // 过滤掉 live 与 ad，以及拉黑用户
+        if (i['goto'] != 'av') {
+          if (RecommendFilter.blockVerticalVideo &&
+              RecommendFilter.isVerticalRaw(i)) {
+            filtered++;
           }
+          continue;
+        }
+        if (i['owner'] == null ||
+            GlobalData().blackMids.contains(i['owner']['mid'])) {
+          filtered++;
+          continue;
+        }
+        RcmdVideoItemModel videoItem = RcmdVideoItemModel.fromJson(i);
+        if (!RecommendFilter.filter(videoItem)) {
+          list.add(videoItem);
+        } else {
+          filtered++;
         }
       }
+      onFiltered?.call(filtered);
       return Success(list);
     } else {
       return Error(res.data['message']);
@@ -88,6 +134,7 @@ abstract final class VideoHttp {
   // 添加额外的loginState变量模拟未登录状态
   static Future<LoadingState<List<RcmdVideoItemAppModel>>> rcmdVideoListApp({
     required int freshIdx,
+    void Function(int filteredCount)? onFiltered,
   }) async {
     final params = {
       'build': 2001100,
@@ -141,24 +188,50 @@ abstract final class VideoHttp {
     );
     if (res.data['code'] == 0) {
       List<RcmdVideoItemAppModel> list = <RcmdVideoItemAppModel>[];
-      for (final i in res.data['data']['items']) {
-        // 屏蔽推广和拉黑用户
-        if (i['card_goto'] != 'ad_av' &&
-            i['card_goto'] != 'ad_web_s' &&
-            i['ad_info'] == null &&
-            (i['args'] != null &&
-                !GlobalData().blackMids.contains(i['args']['up_id']))) {
-          if (enableFilter &&
-              i['args']?['tname'] != null &&
-              zoneRegExp.hasMatch(i['args']['tname'])) {
-            continue;
-          }
-          RcmdVideoItemAppModel videoItem = RcmdVideoItemAppModel.fromJson(i);
-          if (!RecommendFilter.filter(videoItem)) {
-            list.add(videoItem);
-          }
+      int filtered = 0;
+      final items = res.data['data']?['items'] as List? ?? const [];
+      for (final i in items) {
+        if (i is! Map<String, dynamic>) continue;
+        // 屏蔽硬广与投流/起飞/创作推广视频
+        if (i['card_goto'] == 'ad_av' ||
+            i['card_goto'] == 'ad_web_s' ||
+            i['ad_info'] != null ||
+            (RecommendFilter.blockPromotedVideo &&
+                RecommendFilter.isPromotedRaw(i))) {
+          filtered++;
+          continue;
+        }
+        // 屏蔽竖屏视频（含 vertical_av / story / 竖屏分辨率）
+        if (RecommendFilter.blockVerticalVideo &&
+            RecommendFilter.isVerticalRaw(i)) {
+          filtered++;
+          continue;
+        }
+        // 可选：仅保留普通视频卡片（屏蔽直播/番剧/动态图文等）
+        if (RecommendFilter.blockNonAvInRcmd && i['goto'] != 'av') {
+          filtered++;
+          continue;
+        }
+        // 屏蔽拉黑用户
+        if (i['args'] == null ||
+            GlobalData().blackMids.contains(i['args']['up_id'])) {
+          filtered++;
+          continue;
+        }
+        if (enableFilter &&
+            i['args']?['tname'] != null &&
+            zoneRegExp.hasMatch(i['args']['tname'].toString())) {
+          filtered++;
+          continue;
+        }
+        RcmdVideoItemAppModel videoItem = RcmdVideoItemAppModel.fromJson(i);
+        if (!RecommendFilter.filter(videoItem)) {
+          list.add(videoItem);
+        } else {
+          filtered++;
         }
       }
+      onFiltered?.call(filtered);
       return Success(list);
     } else {
       return Error(res.data['message']);
@@ -177,8 +250,21 @@ abstract final class VideoHttp {
     if (res.data['code'] == 0) {
       List<HotVideoItemModel> list = <HotVideoItemModel>[];
       for (final i in res.data['data']['list']) {
+        if (RecommendFilter.blockPromotedVideo &&
+            RecommendFilter.isPromotedRaw(i)) {
+          continue;
+        }
+        if (RecommendFilter.blockVerticalVideo &&
+            RecommendFilter.isVerticalRaw(i)) {
+          continue;
+        }
+        if (RecommendFilter.blockChargingVideo &&
+            RecommendFilter.isChargingRaw(i)) {
+          continue;
+        }
         if (!GlobalData().blackMids.contains(i['owner']['mid']) &&
             !RecommendFilter.filterTitle(i['title']) &&
+            !RecommendFilter.filterUp(i['owner']?['name']?.toString()) &&
             !RecommendFilter.filterLikeRatio(
               i['stat']['like'],
               i['stat']['view'],
@@ -329,7 +415,13 @@ abstract final class VideoHttp {
       );
       final list = RecommendFilter.applyFilterToRelatedVideos
           ? items?.where((i) => !RecommendFilter.filterAll(i)).toList()
-          : items?.toList();
+          : items
+                ?.where(
+                  (i) =>
+                      !(RecommendFilter.blockPromotedVideo && i.isPromoted) &&
+                      !(RecommendFilter.blockVerticalVideo && i.isVertical),
+                )
+                .toList();
       return Success(list);
     } else {
       return Error(res.data['message']);
@@ -854,8 +946,21 @@ abstract final class VideoHttp {
   }
 
   static bool _canAddRank(Map i) {
+    if (RecommendFilter.blockPromotedVideo &&
+        RecommendFilter.isPromotedRaw(i)) {
+      return false;
+    }
+    if (RecommendFilter.blockVerticalVideo &&
+        RecommendFilter.isVerticalRaw(i)) {
+      return false;
+    }
+    if (RecommendFilter.blockChargingVideo &&
+        RecommendFilter.isChargingRaw(i)) {
+      return false;
+    }
     if (!GlobalData().blackMids.contains(i['owner']['mid']) &&
         !RecommendFilter.filterTitle(i['title']) &&
+        !RecommendFilter.filterUp(i['owner']?['name']?.toString()) &&
         !RecommendFilter.filterLikeRatio(
           i['stat']['like'],
           i['stat']['view'],

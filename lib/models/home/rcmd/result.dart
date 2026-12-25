@@ -2,6 +2,7 @@ import 'package:PiliPlus/models/model_rec_video_item.dart';
 import 'package:PiliPlus/models/model_video.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
+import 'package:PiliPlus/utils/recommend_filter.dart';
 
 class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
   int? get id => aid;
@@ -11,8 +12,8 @@ class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
   ThreePoint? threePoint;
 
   RcmdVideoItemAppModel.fromJson(Map<String, dynamic> json) {
-    aid = json['player_args']?['aid'] ?? int.tryParse(json['param'] ?? '0');
-    bvid = json['bvid'] ?? IdUtils.av2bv(aid!);
+    aid = json['player_args']?['aid'] ?? int.tryParse(json['param']?.toString() ?? '0');
+    bvid = json['bvid'] ?? (aid != null ? IdUtils.av2bv(aid!) : null);
     cid = json['player_args']?['cid'];
     cover = json['cover'];
     stat = RcmdStat.fromJson(json);
@@ -21,6 +22,10 @@ class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
     //duration = json['cover_right_text'];
     title = json['title'];
     owner = RcmdOwner.fromJson(json);
+    tname = json['args']?['tname']?.toString();
+    isPromoted = RecommendFilter.isPromotedRaw(json);
+    isVertical = RecommendFilter.isVerticalRaw(json);
+    isCharging = RecommendFilter.isChargingRaw(json);
     rcmdReason = json['rcmd_reason'];
     //     json['bottom_rcmd_reason'] ??
     //     json['top_rcmd_reason'];
@@ -35,7 +40,7 @@ class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
     if (isFollowed) rcmdReason = null;
 
     goto = json['goto'];
-    param = int.parse(json['param']);
+    param = int.tryParse(json['param']?.toString() ?? '');
     uri = json['uri'];
     talkBack = json['talk_back'];
 

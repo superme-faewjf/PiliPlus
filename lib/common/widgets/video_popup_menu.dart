@@ -6,10 +6,12 @@ import 'package:PiliPlus/models/home/rcmd/result.dart';
 import 'package:PiliPlus/models/model_video.dart';
 import 'package:PiliPlus/models_new/space/space_archive/item.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
+import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/video/ai_conclusion/view.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/material.dart';
@@ -261,6 +263,45 @@ class VideoPopupMenu extends StatelessWidget {
                       }
                     },
                   ),
+                  if (videoItem.owner.name?.isNotEmpty == true)
+                    _VideoCustomAction(
+                      '推荐屏蔽UP：${videoItem.owner.name}',
+                      const Icon(Icons.person_off_outlined, size: 16),
+                      () async {
+                        final upName = videoItem.owner.name!.trim();
+                        if (upName.isEmpty) return;
+                        final added = await RecommendFilter.addBanUpName(
+                          upName,
+                        );
+                        if (Get.isRegistered<RcmdController>()) {
+                          Get.find<RcmdController>().removeByUpName(upName);
+                        }
+                        onRemove?.call();
+                        SmartDialog.showToast(
+                          added
+                              ? '已在推荐流中屏蔽UP：$upName'
+                              : '该UP已在推荐屏蔽列表中',
+                        );
+                      },
+                    ),
+                  if (videoItem case final BaseVideoItemModel item
+                      when item.tname?.isNotEmpty == true)
+                    _VideoCustomAction(
+                      '屏蔽分区：${item.tname}',
+                      const Icon(Icons.filter_alt_off_outlined, size: 16),
+                      () async {
+                        final zone = item.tname!.trim();
+                        if (zone.isEmpty) return;
+                        final added = await VideoHttp.addBanZone(zone);
+                        if (Get.isRegistered<RcmdController>()) {
+                          Get.find<RcmdController>().removeByZone(zone);
+                        }
+                        onRemove?.call();
+                        SmartDialog.showToast(
+                          added ? '已屏蔽分区：$zone' : '该分区已在屏蔽列表中',
+                        );
+                      },
+                    ),
                   _VideoCustomAction(
                     '拉黑：${videoItem.owner.name}',
                     const Icon(MdiIcons.cancel, size: 16),

@@ -12,7 +12,11 @@ abstract class BaseVideoItemModel extends BaseSimpleVideoItemModel {
   int? aid;
   String? desc;
   int? pubdate;
+  String? tname;
   bool isFollowed = false;
+  bool isVertical = false;
+  bool isPromoted = false;
+  bool isCharging = false;
 }
 
 abstract class BaseOwner {
